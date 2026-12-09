@@ -8,6 +8,7 @@ public class ItemsManager : MonoBehaviour
     private static List<SelectableItem> itemList = new List<SelectableItem>();
     private static HashSet<string> itemNameList = new HashSet<string>();
     private static List<SelectableItem> discountedList = new List<SelectableItem>();
+    private static Dictionary<string, int> discountRates = new Dictionary<string, int>();
     private static int minDiscount = 10;
     private static int maxDiscount = 60;
 
@@ -24,6 +25,7 @@ public class ItemsManager : MonoBehaviour
         itemList.Remove(item);
         itemNameList.Remove(item.itemName);
         discountedList.Remove(item);
+        discountRates.Remove(item.itemName);
     }
 
     public static void Testing()
@@ -36,13 +38,16 @@ public class ItemsManager : MonoBehaviour
 
     public static string DiscountRandomItem()
     {
+        if (itemNameList.Count == 0) return string.Empty;
+
         int randomIndex = UnityEngine.Random.Range(0, itemNameList.Count);
         string randomName = itemNameList.ElementAt(randomIndex);
 
         int randomDiscount = UnityEngine.Random.Range(minDiscount, maxDiscount); // Discount 10 - 60%
+        discountRates[randomName] = randomDiscount;
         foreach (SelectableItem item in itemList)
         {
-            if (item.itemName == randomName)
+            if (item != null && item.itemName == randomName)
             {
                 // Làm tròn tới 1.000đ (tờ nhỏ nhất) để luôn trả vừa đủ được bằng tiền giấy.
                 item.price = Mathf.Max(1000, Mathf.RoundToInt(item.price * (1 - randomDiscount / 100f) / 1000f) * 1000);
@@ -55,7 +60,10 @@ public class ItemsManager : MonoBehaviour
         Debug.Log(discountText);
         return discountText;
     }
-
+    public static Dictionary<string, int> getDiscountRates()
+    {
+        return new Dictionary<string, int>(discountRates);
+    }
     public static List<SelectableItem> getDiscountedList()
     {
         return discountedList;

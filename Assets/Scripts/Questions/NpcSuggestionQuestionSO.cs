@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "Q_NpcSuggestion", menuName = "Survey/Questions/09 - Npc Suggestion")]
@@ -9,6 +8,9 @@ public class NpcSuggestionQuestionSO : DynamicQuestionSO
 
     public override QuestionResult Generate(SurveyContextData context)
     {
-        return null;
+        if (string.IsNullOrWhiteSpace(context.NpcSuggestedItem) || context.AllItems.Count <= 0)
+            return null;
+
+        return BuildOptions(questionTemplate, context.NpcSuggestedItem, context.AllItems, context.OptionNum, context.Log);
     }
 }

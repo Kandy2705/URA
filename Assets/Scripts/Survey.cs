@@ -4,6 +4,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class Survey : MonoBehaviour
@@ -35,9 +36,26 @@ public class Survey : MonoBehaviour
 
     public bool HasQuestions => answersList.Count > 0;
 
+    // Dữ liệu phiên chơi (tương thích ngược với các hàm static cũ)
     private static List<string> shopping_history = new List<string>();
     private static string replacedItem = string.Empty;
-
+    private static string outOfStockItem = string.Empty;
+    private static string replacementItem = string.Empty;
+    private static string npcSuggestedItem = string.Empty;
+    private static List<string> initialShoppingList = new List<string>();
+    private static Dictionary<string, string> itemRequesters = new Dictionary<string, string>();
+    private static string eventOccasion = string.Empty;
+    private static string changeNotificationSource = string.Empty;
+    private static Dictionary<string, int> discountRates = new Dictionary<string, int>();
+    private static string chosenPromotionDeal = string.Empty;
+    private static List<string> availablePromotionDeals = new List<string>();
+    private static Dictionary<string, string> itemAisleLocations = new Dictionary<string, string>();
+    private static List<string> allAisles = new List<string>();
+    private static List<string> visitedAisles = new List<string>();
+    private static string sideQuestContent = string.Empty;
+    private static string sideQuestTriggerLocation = string.Empty;
+    private static string blockedAisle = string.Empty;
+    private static bool isSideQuestCompleted = true;
 
     private void BuildAllValidQuestions()
     {
@@ -52,17 +70,49 @@ public class Survey : MonoBehaviour
             .Distinct()
             .ToList();
 
+        int currentLevel = DetectCurrentLevel();
+        ResolvePaymentSnapshot(out bool hasPayment, out int totalBill, out int changeReceived);
+
+        string resolvedOutOfStock = !string.IsNullOrEmpty(outOfStockItem)
+            ? outOfStockItem
+            : FindOutOfStockItemFromScene();
+
+        var mergedDiscountRates = ItemsManager.getDiscountRates();
+        foreach (var kvp in discountRates)
+        {
+            mergedDiscountRates[kvp.Key] = kvp.Value;
+        }
         var context = new SurveyContextData
         {
             AllItems = allItems,
-            ShoppingHistory = shopping_history,
+            ShoppingHistory = new List<string>(shopping_history),
             ReplacedItem = replacedItem,
             OptionNum = NUMBER_OF_OPTIONS,
             Log = Logging,
-            IsSideQuestCompleted = true
+            IsSideQuestCompleted = isSideQuestCompleted,
+
+            Level = currentLevel,
+            InitialShoppingList = new List<string>(initialShoppingList),
+            OutOfStockItem = resolvedOutOfStock,
+            ReplacementItem = replacementItem,
+            NpcSuggestedItem = npcSuggestedItem,
+            ItemRequesters = new Dictionary<string, string>(itemRequesters),
+            EventOccasion = eventOccasion,
+            ChangeNotificationSource = changeNotificationSource,
+            DiscountRates = mergedDiscountRates,
+            ChosenPromotionDeal = chosenPromotionDeal,
+            AvailablePromotionDeals = new List<string>(availablePromotionDeals),
+            ItemAisleLocations = new Dictionary<string, string>(itemAisleLocations),
+            AllAisles = new List<string>(allAisles),
+            VisitedAisles = new List<string>(visitedAisles),
+            SideQuestContent = sideQuestContent,
+            SideQuestTriggerLocation = sideQuestTriggerLocation,
+            BlockedAisle = blockedAisle,
+            TotalBillAmount = totalBill,
+            ChangeReceivedAmount = changeReceived,
+            HasPaymentData = hasPayment
         };
 
-        // Xáo trộn danh sách SO mỗi lần build câu hỏi
         var shuffledPool = questionPool
             .Where(q => q != null)
             .OrderBy(_ => UnityEngine.Random.value)
@@ -79,6 +129,54 @@ public class Survey : MonoBehaviour
         }
 
         Logging($"Đã sinh thành công {activeQuestions.Count}/{shuffledPool.Count} câu hỏi hợp lệ.");
+    }
+
+    private int DetectCurrentLevel()
+    {
+        string sceneName = SceneManager.GetActiveScene().name.ToLowerInvariant();
+        if (sceneName.Contains("3")) return 3;
+        if (sceneName.Contains("2")) return 2;
+        return 1;
+    }
+
+    private void ResolvePaymentSnapshot(out bool hasPayment, out int totalBill, out int changeReceived)
+    {
+        if (PaymentManager.Instance != null && PaymentManager.Instance.LastPaymentSummary != null)
+        {
+            PaymentSummary summary = PaymentManager.Instance.LastPaymentSummary;
+            hasPayment = true;
+            totalBill = summary.requiredAmount;
+            changeReceived = Mathf.Max(0, summary.differenceAmount);
+            return;
+        }
+
+        if (CartManager.Instance != null && CartManager.Instance.TotalPaid > 0)
+        {
+            hasPayment = true;
+            totalBill = CartManager.Instance.TotalPaid;
+            changeReceived = 0;
+            return;
+        }
+
+        hasPayment = false;
+        totalBill = 0;
+        changeReceived = 0;
+    }
+
+    private string FindOutOfStockItemFromScene()
+    {
+        if (PokeManager.Instance == null) return string.Empty;
+
+        foreach (SelectableItem item in ItemsManager.getItemList())
+        {
+            if (item != null && !string.IsNullOrWhiteSpace(item.itemName) &&
+                PokeManager.Instance.GetAvailableQuantity(item.itemName) <= 0)
+            {
+                return item.itemName;
+            }
+        }
+
+        return string.Empty;
     }
 
     public void Show()
@@ -152,7 +250,7 @@ public class Survey : MonoBehaviour
         }
 
         currentQuestion++;
-        prepareQuestions(); // Hàm này đã tự gọi Complete() nếu currentQuestion >= answersList.Count
+        prepareQuestions();
     }
 
     private void Complete()
@@ -191,15 +289,34 @@ public class Survey : MonoBehaviour
         confirmButton.onClick.AddListener(confirm);
     }
 
-    public static void updateShoppingHist(List<string> list)
+    public static void updateShoppingHist(List<string> list) => shopping_history = list ?? new List<string>();
+    public static void updateReplacedItem(string item) => replacedItem = item;
+    public static void updateOutOfStockItem(string item) => outOfStockItem = item;
+    public static void updateReplacementItem(string item) => replacementItem = item;
+    public static void updateNpcSuggestedItem(string item) => npcSuggestedItem = item;
+    public static void updateInitialShoppingList(List<string> list) => initialShoppingList = list ?? new List<string>();
+    public static void updateItemRequesters(Dictionary<string, string> requesters) => itemRequesters = requesters ?? new Dictionary<string, string>();
+    public static void updateEventOccasion(string occasion) => eventOccasion = occasion;
+    public static void updateChangeNotificationSource(string source) => changeNotificationSource = source;
+    public static void updateDiscountRates(Dictionary<string, int> rates) => discountRates = rates ?? new Dictionary<string, int>();
+    public static void updateChosenPromotion(string chosenDeal, List<string> allDeals = null)
     {
-        shopping_history = list;
+        chosenPromotionDeal = chosenDeal;
+        if (allDeals != null) availablePromotionDeals = allDeals;
     }
-
-    public static void updateReplacedItem(string item)
+    public static void updateItemAisleLocations(Dictionary<string, string> locations, List<string> aisles = null)
     {
-        replacedItem = item;
+        itemAisleLocations = locations ?? new Dictionary<string, string>();
+        if (aisles != null) allAisles = aisles;
     }
+    public static void updateVisitedAisles(List<string> aisles) => visitedAisles = aisles ?? new List<string>();
+    public static void updateSideQuest(string content, string triggerLocation, bool completed = true)
+    {
+        sideQuestContent = content;
+        sideQuestTriggerLocation = triggerLocation;
+        isSideQuestCompleted = completed;
+    }
+    public static void updateBlockedAisle(string aisle) => blockedAisle = aisle;
 
     public void Logging(string msg)
     {
