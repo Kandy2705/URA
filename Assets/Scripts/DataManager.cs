@@ -362,4 +362,9 @@ public class DataManager : MonoBehaviour
         if (boardData != null)
             boardData.SetActive(false);
     }
+
+    public List<string> getBoothPriority()
+    {
+        return new List<string>(booths_priority);
+    }
 }

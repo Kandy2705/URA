@@ -92,8 +92,8 @@ public class Survey : MonoBehaviour
             IsSideQuestCompleted = isSideQuestCompleted,
 
             Level = currentLevel,
-            InitialShoppingList = new List<string>(initialShoppingList),
-            OutOfStockItem = resolvedOutOfStock,
+            InitialShoppingList = getItemsFromListController(),
+            OutOfStockItem = resolvedOutOfStock, // Xem xét thay thế bằng FindOutOfStockItemFromScene();
             ReplacementItem = replacementItem,
             NpcSuggestedItem = npcSuggestedItem,
             ItemRequesters = new Dictionary<string, string>(itemRequesters),
@@ -103,8 +103,8 @@ public class Survey : MonoBehaviour
             ChosenPromotionDeal = chosenPromotionDeal,
             AvailablePromotionDeals = new List<string>(availablePromotionDeals),
             ItemAisleLocations = new Dictionary<string, string>(itemAisleLocations),
-            AllAisles = new List<string>(allAisles),
-            VisitedAisles = new List<string>(visitedAisles),
+            AllAisles = new List<string>(){"Fruits", "Drinks", "Snacks"},
+            VisitedAisles = DataManager.Instance.getBoothPriority(),
             SideQuestContent = sideQuestContent,
             SideQuestTriggerLocation = sideQuestTriggerLocation,
             BlockedAisle = blockedAisle,
@@ -120,17 +120,49 @@ public class Survey : MonoBehaviour
 
         foreach (var questionSO in shuffledPool)
         {
-            QuestionResult result = questionSO.Generate(context);
-            if (result != null && result.Answers != null && result.Answers.Count > 0)
+            try
             {
-                activeQuestions.Add(result.QuestionText);
-                answersList.Add(new Answers { answers = result.Answers });
+                QuestionResult result = questionSO.Generate(context);
+                if (result != null && result.Answers != null && result.Answers.Count > 0)
+                {
+                    activeQuestions.Add(result.QuestionText);
+                    answersList.Add(new Answers { answers = result.Answers });
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[Survey] Lỗi khi tạo câu hỏi từ SO '{questionSO.name}': {ex.Message}\n{ex.StackTrace}");
             }
         }
 
         Logging($"Đã sinh thành công {activeQuestions.Count}/{shuffledPool.Count} câu hỏi hợp lệ.");
     }
+    private List<string> getItemsFromListController()
+    {
+        ListController targetController = null;
+        foreach (ListController candidate in FindObjectsByType<ListController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (candidate != null && candidate.HasListContainer)
+            {
+                targetController = candidate;
+                break;
+            }
+        }
 
+        List<string> result = new List<string>();
+        if (targetController == null || targetController.choicedItems == null)
+            return result;
+
+        foreach (GameObject item in targetController.choicedItems)
+        {
+            if (item == null) continue;
+            TMP_Text nameText = item.transform.Find("Name")?.GetComponent<TMP_Text>();
+            if (nameText != null && !string.IsNullOrWhiteSpace(nameText.text))
+                result.Add(nameText.text);
+        }
+
+        return result;
+    }
     private int DetectCurrentLevel()
     {
         string sceneName = SceneManager.GetActiveScene().name.ToLowerInvariant();
@@ -294,7 +326,6 @@ public class Survey : MonoBehaviour
     public static void updateOutOfStockItem(string item) => outOfStockItem = item;
     public static void updateReplacementItem(string item) => replacementItem = item;
     public static void updateNpcSuggestedItem(string item) => npcSuggestedItem = item;
-    public static void updateInitialShoppingList(List<string> list) => initialShoppingList = list ?? new List<string>();
     public static void updateItemRequesters(Dictionary<string, string> requesters) => itemRequesters = requesters ?? new Dictionary<string, string>();
     public static void updateEventOccasion(string occasion) => eventOccasion = occasion;
     public static void updateChangeNotificationSource(string source) => changeNotificationSource = source;

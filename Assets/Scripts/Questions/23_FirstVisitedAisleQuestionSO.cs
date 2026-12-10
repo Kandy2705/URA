@@ -13,15 +13,15 @@ public class FirstVisitedAisleQuestionSO : DynamicQuestionSO
             return null;
 
         string firstAisle = context.VisitedAisles[0];
-        List<string> aislePool = new List<string>(context.AllAisles)
-        {
-            "Rau củ quả",
-            "Đồ uống",
-            "Đồ khô / Đóng gói",
-            "Đồ tươi sống",
-            "Đồ gia dụng",
-            "Bánh kẹo"
-        };
+        List<string> aislePool = new List<string>(context.AllAisles);
+        // {
+        //     "Rau củ quả",
+        //     "Đồ uống",
+        //     "Đồ khô / Đóng gói",
+        //     "Đồ tươi sống",
+        //     "Đồ gia dụng",
+        //     "Bánh kẹo"
+        // };
 
         return BuildOptions(questionTemplate, firstAisle, aislePool, context.OptionNum, context.Log);
     }
